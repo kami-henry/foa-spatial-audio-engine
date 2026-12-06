@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FOA Spatial Audio Engine — Real-Time Ambisonics-to-HRTF MagLS Decoder</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="foa-app">
+    <header class="foa-header">
+      <div class="title-group">
+        <span class="badge">PROJECT #14 // FOA-BINAURAL DSP</span>
+        <h1>FOA Spatial Audio Engine</h1>
+        <p class="subtitle">Real-Time First-Order Ambisonics (ACN/SN3D) to Dual-Band MagLS HRTF Decoder</p>
+      </div>
+      <div class="header-actions">
+        <button id="btnPower" class="btn btn-primary" type="button">Start Audio Engine</button>
+        <span id="engineStatus" class="status-pill status-off">OFFLINE</span>
+      </div>
+    </header>
+
+    <main class="foa-grid">
+      <section class="card radar-card">
+        <div class="card-head">
+          <h2>Spatial Field &amp; 8-Corner Virtual Cube</h2>
+          <span class="hint">Drag pad to steer azimuth</span>
+        </div>
+        <div class="canvas-wrap">
+          <canvas id="radarCanvas" width="360" height="360"></canvas>
+        </div>
+        <div class="coord-readout">
+          <div class="metric-box">
+            <span class="metric-label">AZIMUTH (&phi;)</span>
+            <strong id="valAzimuth">0.0&deg;</strong>
+          </div>
+          <div class="metric-box">
+            <span class="metric-label">ELEVATION (&theta;)</span>
+            <strong id="valElevation">0.0&deg;</strong>
+          </div>
+          <div class="metric-box">
+            <span class="metric-label">EST. ITD</span>
+            <strong id="valItd">0 &mu;s</strong>
+          </div>
+          <div class="metric-box">
+            <span class="metric-label">EST. ILD (HF)</span>
+            <strong id="valIld">0.0 dB</strong>
+          </div>
+        </div>
+      </section>
+
+      <section class="card controls-card">
+        <div class="card-head">
+          <h2>MagLS Decoder &amp; Source Controls</h2>
+          <span class="hint">Headphones required</span>
+        </div>
+
+        <div class="control-group">
+          <label class="group-label">Binaural Decoder Mode</label>
+          <div class="seg-row">
+            <button id="modeMagls" class="seg-btn active" type="button">Synthetic ITD/LPF (MagLS)</button>
+            <button id="modeHrtf" class="seg-btn" type="button">Browser HRTF</button>
+          </div>
+        </div>
+
+        <div class="control-group">
+          <label class="group-label">Virtual Cube Decoding Weight</label>
+          <div class="seg-row">
+            <button id="weightMaxRe" class="seg-btn active" type="button">Max-rE (dirWeight = 1.0)</button>
+            <button id="weightBasic" class="seg-btn" type="button">Basic Projection (1.732)</button>
+          </div>
+        </div>
+
+        <div class="slider-row">
+          <div class="slider-meta">
+            <label for="sliderAzimuth">Azimuth Angle</label>
+            <span id="lblAzimuth">0&deg;</span>
+          </div>
+          <input id="sliderAzimuth" type="range" min="-180" max="180" step="1" value="0" />
+        </div>
+
+        <div class="slider-row">
+          <div class="slider-meta">
+            <label for="sliderElevation">Elevation Angle</label>
+            <span id="lblElevation">0&deg;</span>
+          </div>
+          <input id="sliderElevation" type="range" min="-90" max="90" step="1" value="0" />
+        </div>
+
+        <div class="slider-row">
+          <div class="slider-meta">
+            <label for="sliderCrossover">MagLS Crossover (f<sub>c</sub>)</label>
+            <span id="lblCrossover">1600 Hz</span>
+          </div>
+          <input id="sliderCrossover" type="range" min="800" max="3200" step="50" value="1600" />
+        </div>
+
+        <div class="slider-row">
+          <div class="slider-meta">
+            <label for="sliderGain">Master Output Gain</label>
+            <span id="lblGain">-6.0 dB</span>
+          </div>
+          <input id="sliderGain" type="range" min="-30" max="0" step="0.5" value="-6" />
+        </div>
+
+        <div class="control-group">
+          <label class="group-label">Test Signal Excitation</label>
+          <div class="btn-grid">
+            <button id="btnChirp" class="btn btn-accent" type="button">Fire 30ms Chirp (200Hz-8kHz)</button>
+            <button id="btnLoopChirp" class="btn btn-toggle" type="button">Loop Pulse Burst: OFF</button>
+            <button id="btnPinkNoise" class="btn btn-toggle" type="button">Pink Noise: OFF</button>
+            <button id="btnAutoOrbit" class="btn btn-toggle" type="button">Auto-Orbit: OFF</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="card telemetry-card">
+        <div class="card-head">
+          <h2>ACN / SN3D B-Format Bus</h2>
+          <span class="hint">Strict order: 0:W, 1:Y, 2:Z, 3:X</span>
+        </div>
+
+        <div class="acn-meters">
+          <div class="meter-row">
+            <div class="meter-head"><span>ACN 0 : W (Omni)</span><span id="acnWVal">1.000</span></div>
+            <div class="meter-track"><div id="acnWBar" class="meter-fill pos"></div></div>
+          </div>
+          <div class="meter-row">
+            <div class="meter-head"><span>ACN 1 : Y (Left / Right)</span><span id="acnYVal">0.000</span></div>
+            <div class="meter-track"><div class="meter-center"></div><div id="acnYBar" class="meter-fill bi"></div></div>
+          </div>
+          <div class="meter-row">
+            <div class="meter-head"><span>ACN 2 : Z (Up / Down)</span><span id="acnZVal">0.000</span></div>
+            <div class="meter-track"><div class="meter-center"></div><div id="acnZBar" class="meter-fill bi"></div></div>
+          </div>
+          <div class="meter-row">
+            <div class="meter-head"><span>ACN 3 : X (Front / Back)</span><span id="acnXVal">1.000</span></div>
+            <div class="meter-track"><div class="meter-center"></div><div id="acnXBar" class="meter-fill bi"></div></div>
+          </div>
+        </div>
+
+        <div class="card-head sub-head">
+          <h3>Virtual Cube Speaker Gains (g<sub>0</sub>..g<sub>7</sub>)</h3>
+          <span id="leakageBadge" class="leak-pill">REAR LEAK: 0.000</span>
+        </div>
+        <div id="speakerGrid" class="speaker-grid"></div>
+
+        <div class="arch-note">
+          <strong>MagLS Principle:</strong> Below <em>f<sub>c</sub></em>, the 8 virtual cube feeds preserve linear phase and spherical-head ITD. Above <em>f<sub>c</sub></em>, MagLS relaxes phase matching to prevent FOA spatial-aliasing comb filtering while preserving ILD head-shadow and pinna elevation tilt.
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="script.js"></script>
+</body>
+</html>
